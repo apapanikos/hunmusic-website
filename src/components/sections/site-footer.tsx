@@ -1,4 +1,5 @@
 import { Action } from "@/components/block";
+import { Wordmark } from "@/components/brand/mark";
 import { Reveal } from "@/components/motion/reveal";
 import { site } from "@/lib/site";
 
@@ -11,7 +12,7 @@ export function SiteFooter() {
         <Reveal blur={false} y={10} className="pt-10">
           <div className="flex flex-col items-center gap-8 sm:flex-row sm:items-end sm:justify-between">
             <div className="text-center sm:text-left">
-              <p className="text-lg font-semibold tracking-[-0.03em]">{site.artist}</p>
+              <Wordmark width={140} className="mx-auto sm:mx-0" />
               <p className="mt-2 font-ui text-[0.64rem] tracking-[0.18em] text-muted-foreground uppercase">
                 {site.footer.note}
               </p>

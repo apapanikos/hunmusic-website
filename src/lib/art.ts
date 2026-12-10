@@ -74,9 +74,9 @@ export const fieldVideo = {
  * text. Its sweep is horizontal too, which is the only direction a three-letter
  * mark can really show movement in.
  *
- * It also fronts the IKIGAI release block, but the wordmark crops in hard
- * (190–230% background-size), so what shows through the letters is a moving
- * detail rather than the same picture twice.
+ * It fills the wordmark only. The IKIGAI block carries the real sleeve
+ * (/covers/ikigai.jpg) — this piece is the hero's own texture, not the record's
+ * artwork, and the two are deliberately different images now.
  */
 export const heroPiece: ArtPiece = artPieces[0];
 

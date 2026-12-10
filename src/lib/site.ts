@@ -20,7 +20,7 @@ export const site = {
    * silent: the page looks fine and its link previews render blank.
    */
   url: "https://hunmusic.com",
-  description: "hun — synthetic feelings, noise from the in-between. New music, occasionally, in your inbox.",
+  description: "hun — synthetic feelings, noise from the in-between. new music, occasionally, in your inbox.",
 
   /**
    * The filter-nav. Anchors, not routes — every item scrolls to a block on
@@ -74,12 +74,16 @@ export const site = {
      */
     bodyUpcomingOnly: "What's next, first. The mailing list is where it lands.",
     /** The action on every released block. The "+" is added by the chip. */
-    listenCta: "Listen",
-    /** Shown instead on anything upcoming — scrolls to the mailing list. */
-    notifyCta: "Notify me",
+    listenCta: "listen",
+    /** The campaigned record, before its release moment. */
+    preSaveCta: "pre-save",
+    /** The quiet link under a campaigned record's button. */
+    emailCta: "or get an email",
+    /** Shown instead on anything upcoming with no link yet — scrolls to the form. */
+    notifyCta: "notify me",
     /** Small status labels in each block's corner. */
-    outNowLabel: "Out now",
-    upcomingLabel: "Upcoming",
+    outNowLabel: "out now",
+    upcomingLabel: "upcoming",
   },
 
   about: {

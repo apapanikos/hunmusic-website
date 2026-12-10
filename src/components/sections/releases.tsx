@@ -4,7 +4,15 @@ import { ActionChip, actionChipClass } from "@/components/block";
 import { StickyTitle } from "@/components/block-title";
 import { Reveal } from "@/components/motion/reveal";
 import { NotifyButton } from "@/components/sections/notify-button";
-import { hasListenableRelease, releaseMeta, releases, type Release } from "@/data/releases";
+import {
+  campaignHref,
+  clockNow,
+  hasListenableRelease,
+  isOut,
+  releaseMeta,
+  releases,
+  type Release,
+} from "@/data/releases";
 import { site } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -92,8 +100,11 @@ function ReleaseBlock({ release, index, featured }: ReleaseBlockProps) {
   const titleSide = index % 2 === 0 ? "left" : "right";
   const right = titleSide === "right";
 
-  const statusLabel =
-    release.status === "upcoming" ? site.releases.upcomingLabel : site.releases.outNowLabel;
+  // One label, never two: the date lives on the meta line beside the button, so
+  // this says only whether the record is out. A campaigned record reads it off
+  // the clock rather than off `status`, which would go stale on release day.
+  const out = release.campaign ? isOut(release.campaign, clockNow()) : release.status === "released";
+  const statusLabel = out ? site.releases.outNowLabel : site.releases.upcomingLabel;
   const embedUrl = featured ? release.embedUrl : undefined;
 
   return (
@@ -242,6 +253,18 @@ function ReleaseBlock({ release, index, featured }: ReleaseBlockProps) {
                 {releaseMeta(release)}
               </p>
             </div>
+
+            {/* The quiet second door, under the button: for anyone who'd rather
+                be told than act now. Scrolls to the one mailing-list form. */}
+            {release.campaign ? (
+              <div className={cn("mt-4", right && "lg:flex lg:justify-end")}>
+                <NotifyButton
+                  label={site.releases.emailCta}
+                  showPlus={false}
+                  className="frost-text font-ui text-[0.62rem] tracking-[0.18em] text-foreground/55 uppercase underline-offset-4 transition-colors duration-300 hover:text-foreground/90 hover:underline"
+                />
+              </div>
+            ) : null}
           </Reveal>
         </div>
       </div>
@@ -272,6 +295,26 @@ function ReleaseBlock({ release, index, featured }: ReleaseBlockProps) {
  * quiet block than a "+ Listen" that goes nowhere.
  */
 function ReleaseAction({ release }: { release: Release }) {
+  /*
+   * A campaigned record: one chip whose label and target follow the clock —
+   * "pre-save" before the drop, "listen" after it, with no edit in between.
+   */
+  if (release.campaign) {
+    const out = isOut(release.campaign, clockNow());
+    const label = out ? site.releases.listenCta : site.releases.preSaveCta;
+
+    return (
+      <ActionChip
+        href={campaignHref(release.campaign, out)}
+        target="_blank"
+        rel="noreferrer noopener"
+        aria-label={`${label} — ${release.title}`}
+      >
+        {label}
+      </ActionChip>
+    );
+  }
+
   if (release.status === "upcoming" && !release.smartLink) {
     return <NotifyButton label={site.releases.notifyCta} className={actionChipClass} />;
   }

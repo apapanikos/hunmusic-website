@@ -3,7 +3,7 @@ import { Bebas_Neue, Geist, Michroma } from "next/font/google";
 
 import { Grain } from "@/components/atmosphere/grain";
 import { MotionProvider } from "@/components/motion/motion-provider";
-import { heroPiece, wordmarkArtwork } from "@/lib/art";
+import { wordmarkArtwork } from "@/lib/art";
 import { site } from "@/lib/site";
 import "./globals.css";
 
@@ -33,20 +33,8 @@ export const metadata: Metadata = {
   // Names the apex as the one real address, whatever hostname served the
   // request. The www redirect in next.config.ts is the other half of this.
   alternates: { canonical: "/" },
-  openGraph: {
-    title: site.artist,
-    description: site.description,
-    url: site.url,
-    siteName: site.artist,
-    type: "profile",
-    images: [{ url: heroPiece.src }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: site.artist,
-    description: site.description,
-    images: [heroPiece.src],
-  },
+  // openGraph / twitter live in page.tsx: the share card follows the campaign
+  // clock, and one segment can't export both `metadata` and `generateMetadata`.
 };
 
 export const viewport: Viewport = {

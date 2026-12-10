@@ -14,12 +14,12 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** Every file that names an asset: the art set, and the release covers. */
-const sourceFiles = ["src/lib/art.ts", "src/data/releases.ts"];
+const sourceFiles = ["src/lib/art.ts", "src/data/releases.ts", "src/components/brand/mark.tsx"];
 const publicDir = join(root, "public");
 
 const source = sourceFiles.map((file) => readFileSync(join(root, file), "utf8")).join("\n");
 // Every "/..." string literal that looks like an asset path.
-const referenced = [...source.matchAll(/["'](\/[^"']+\.(?:jpg|jpeg|png|webp|avif|mp4|webm))["']/gi)].map(
+const referenced = [...source.matchAll(/["'](\/[^"']+\.(?:jpg|jpeg|png|webp|avif|svg|mp4|webm))["']/gi)].map(
   (m) => m[1]
 );
 

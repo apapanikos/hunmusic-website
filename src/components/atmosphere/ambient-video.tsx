@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 
-import { fieldVideo } from "@/lib/art";
+import { fieldVideo, wordmarkArtwork } from "@/lib/art";
 
 /**
  * The moving artwork behind the wordmark.
@@ -47,6 +47,14 @@ export function AmbientVideo() {
       loop
       playsInline
       preload="metadata"
+      /*
+       * The poster is the same still the hero paints underneath this element,
+       * so the two can't disagree. It's belt and braces rather than decoration:
+       * this video sits at opacity 0 until `playing` fires, which means the
+       * visible fallback — reduced motion, a 404, a slow connection — is always
+       * that still showing through from below.
+       */
+      poster={wordmarkArtwork.src}
       disablePictureInPicture
       onPlaying={() => setPlaying(true)}
       className="absolute inset-0 h-full w-full object-cover transition-opacity duration-[1200ms] ease-out"

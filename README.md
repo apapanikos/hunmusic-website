@@ -79,33 +79,94 @@ Every other release shows its own sleeve from `public/covers/`, declared beside 
 `src/data/releases.ts`. See
 [`public/art/README.md`](public/art/README.md) for the rotation config and export notes.
 
-## The favicon
+## Release day
 
-`src/app/icon.svg` is the letter **h** lifted out of the baked wordmark path in
-`src/lib/warped-titles.ts` — the same warped outline the hero draws, not a redraw — filled
-with a diagonal gradient through the palette (`--blue` → `--magenta` → near-white →
-`--acid`) on the page's own `#0B0B0D`, at 62% of the canvas.
+Everything that changes when a record comes out lives in **one place**: the
+`campaign` block on that record's entry in
+[`src/data/releases.ts`](src/data/releases.ts).
 
-The gradient is an SVG `linearGradient`, not a crop of the artwork. A cropped sleeve was
-tried and looks better at 64px, but it costs an inlined JPEG and turns to mush at 16px,
-which is the size a browser tab actually renders. Vector stops stay crisp at every size and
-the mark still reads as the site's colours.
+```ts
+campaign: {
+  releaseAt: "2027-01-15T19:30:00+02:00",   // the moment, with its offset
+  preSaveUrl: "https://distrokid.com/hyperfollow/hun17/ikigai",
+  listenUrl: "",                            // optional Spotify link, after release
+  shareImageBefore: "/share/pre-release-1200x630.jpg",
+  shareImageAfter: "/share/ikigai-1200x630.jpg",
+},
+```
 
-Three files, because one format doesn't cover the ground:
+At `releaseAt` the page switches itself — **no edit and no deploy on the night**:
+
+| | before | after |
+|---|---|---|
+| status label | `upcoming` | `out now` |
+| button | `+ pre-save` → `preSaveUrl` | `+ listen` → `listenUrl` if set, else `preSaveUrl` |
+| og:image / twitter:image | `shareImageBefore` | `shareImageAfter` |
+
+`releaseAt` **must** carry its UTC offset (`+02:00` for Athens in January). A
+bare `2027-01-15T19:30` would be read as UTC and fire two hours late.
+
+`listenUrl` is optional because a HyperFollow link turns into a listening page
+by itself on release day. Fill it in only to send people straight to Spotify.
+
+### How the switch works
+
+[`src/app/page.tsx`](src/app/page.tsx) exports `revalidate = 60`, so the page is
+re-rendered on the server at most once a minute and reads the clock when it is.
+Worst case the site is one minute behind the drop. Pure static would have frozen
+whatever was true at build time.
+
+### Rehearsing it
+
+`RELEASE_CLOCK` moves "now" in development only — production ignores it, so a
+stray env var can't pin the live site to the wrong state:
+
+```bash
+RELEASE_CLOCK=2027-01-15T19:31:00+02:00 npm run dev
+```
+
+### On the day
+
+Social platforms cache `og:image` aggressively. New shares get the cover
+automatically; links already circulating may keep the street photo until the
+card is re-scraped:
+
+- Facebook — [Sharing Debugger](https://developers.facebook.com/tools/debug/) → *Scrape Again*
+- X — [Card Validator](https://cards-dev.twitter.com/validator)
+- LinkedIn — [Post Inspector](https://www.linkedin.com/post-inspector/)
+
+## The logo and the favicon
+
+The brand files live in `public/brand/`, copied from the logo kit:
+
+| File | Used by |
+|---|---|
+| `hun-wordmark-lavender.svg` | the mobile bar (≥480px) and the footer |
+| `hun-avatar-navy.svg` | the desktop rail, the mobile bar below 480px, and every icon |
+| `hun-wordmark-white.svg` | nothing yet — kept for any light background |
+
+Both are rendered by [`src/components/brand/mark.tsx`](src/components/brand/mark.tsx)
+as plain `<img>` with explicit `width`/`height`, so the bar can't reflow as they
+load. `next/image` is deliberately not used: it would mean enabling
+`dangerouslyAllowSVG` project-wide to serve three static vectors.
+
+The icon set is rasterised from the avatar:
 
 | File | Serves |
 |---|---|
-| `src/app/icon.svg` | The `<link rel="icon">` browsers actually use. Vector, so it's sharp at any size |
-| `src/app/apple-icon.png` | 180×180 for iOS home screens, which ignore SVG |
-| `public/favicon.ico` | The bare `/favicon.ico` request browsers and link unfurlers make regardless of `<link>` tags |
+| `src/app/icon.svg` | the `<link rel="icon">` browsers prefer |
+| `src/app/icon1.png` / `icon2.png` | 32px and 16px fallbacks (Next's numbered-icon convention) |
+| `src/app/apple-icon.png` | 180px, iOS home screens |
+| `public/icons/icon-192.png`, `icon-512.png` | the web manifest ([`src/app/manifest.ts`](src/app/manifest.ts)) |
+| `public/favicon.ico` | the bare `/favicon.ico` request browsers and link unfurlers make anyway |
 
-The `.ico` lives in `public/` rather than `app/` deliberately: Next's metadata pipeline
-decodes an `app/favicon.ico` and rejects any PNG inside it that isn't RGBA, and headless
-Chrome — which rasterised these, there being no image library in the project — drops the
-alpha channel when every pixel is opaque. `public/` is served byte-for-byte with no
-decoding, which sidesteps the whole argument.
+The `.ico` sits in `public/` rather than `app/` on purpose: Next decodes an
+`app/favicon.ico` and rejects a PNG inside it that isn't RGBA, which is a format
+headless Chrome won't emit for a fully opaque image. `public/` is served
+byte-for-byte with no decoding.
 
-To change the mark, edit `icon.svg` and re-rasterise the other two from it at 180 and 32.
+To change the mark, replace the SVGs in `public/brand/` and re-run the
+rasteriser described in the commit that added them.
 
 ## Quick start
 
@@ -133,6 +194,7 @@ on submit, and the reason is logged server-side.
 | `KIT_API_KEY` | Server Action | V4 key from Kit → Settings → Developer → API keys. **Server only** — never prefix with `NEXT_PUBLIC_`, never commit |
 | `KIT_FORM_ID` | Server Action | Optional. Attaches new subscribers to a Kit form, which is what fires its welcome email |
 | `NEXT_IMAGE_UNOPTIMIZED` | `next.config.ts` | Local-only macOS workaround, see Troubleshooting. Leave unset on Vercel |
+| `RELEASE_CLOCK` | `src/data/releases.ts` | Dev-only. Moves "now" so release day can be rehearsed — see [Release day](#release-day). Ignored in production |
 
 `src/lib/newsletter/kit.ts` imports `server-only`, so if the provider module is ever pulled
 into a Client Component by mistake, the build fails instead of shipping the key.
@@ -341,6 +403,7 @@ src/
 │  └─ page.tsx                   # composes the four sections + footer
 ├─ components/
 │  ├─ atmosphere/grain.tsx       # global noise layer (no JS)
+│  ├─ brand/mark.tsx            # wordmark + avatar, the only logo code
 │  ├─ motion/                    # Reveal, Magnetic, MotionProvider
 │  ├─ sections/                  # hero, releases, about, subscribe, footer
 │  └─ ui/                        # shadcn primitives

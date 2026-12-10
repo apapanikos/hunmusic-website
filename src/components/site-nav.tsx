@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 
+import { AvatarMark, Wordmark } from "@/components/brand/mark";
 import { site } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -125,12 +126,10 @@ export function SiteNav() {
           })}
         </div>
 
-        <a
-          href="#top"
-          className="rotate-180 text-[1rem] font-semibold tracking-[-0.02em] text-foreground [writing-mode:vertical-rl]"
-          style={{ textShadow: "0 1px 5px rgb(0 0 0 / 0.9), 0 0 12px rgb(0 0 0 / 0.55)" }}
-        >
-          hun
+        <a href="#top" aria-label="hun — back to top" className="block">
+          {/* The rail is 56px of vertical text; the round mark reads upright in
+              it, where the wordmark would have to lie on its side. */}
+          <AvatarMark size={30} className="drop-shadow-[0_1px_6px_rgb(0_0_0/0.85)]" />
         </a>
       </motion.nav>
 
@@ -148,8 +147,12 @@ export function SiteNav() {
           aria-label="Sections"
           className="flex h-14 items-center justify-between gap-3 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          <a href="#top" className="shrink-0 text-[1.05rem] font-semibold tracking-[-0.03em] text-foreground">
-            hun
+          <a href="#top" aria-label="hun — back to top" className="shrink-0">
+            {/* Measured, not guessed: the three nav items leave exactly 120px
+                beside the brand at 375px, which is the wordmark's floor. Below
+                that the word would crowd them, so the avatar takes over. */}
+            <AvatarMark size={26} className="min-[375px]:hidden" />
+            <Wordmark width={120} className="hidden min-[375px]:block" />
           </a>
           <div className="flex shrink-0 items-center gap-2.5">
             {site.nav.map((item) => {

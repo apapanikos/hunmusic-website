@@ -19,6 +19,36 @@
  * chrome. (The one exception is `embedUrl`; see below.)
  */
 
+/**
+ * ── RELEASE DAY, IN ONE PLACE ────────────────────────────────────────────────
+ *
+ * Everything that has to change when a record comes out. Set `releaseAt` and
+ * the page flips itself at that moment — no edit, no redeploy. The page is
+ * revalidated every 60s (see `revalidate` in src/app/page.tsx), so the switch
+ * lands within a minute of the timestamp.
+ *
+ * Before `releaseAt`:  status "upcoming", button "pre-save" → `preSaveUrl`,
+ *                      share image `shareImageBefore`.
+ * After  `releaseAt`:  status "out now",  button "listen"   → `listenUrl` if
+ *                      set, otherwise `preSaveUrl` (a HyperFollow link becomes
+ *                      a listening page on release), share image
+ *                      `shareImageAfter`.
+ */
+export type Campaign = {
+  /** ISO 8601 WITH the offset, so the moment is unambiguous. Athens is +02:00
+   *  in January (EET). Don't write a bare date — that would be read as UTC. */
+  releaseAt: string;
+  /** Where "pre-save" goes, and the fallback for "listen" after release. */
+  preSaveUrl: string;
+  /** Optional. A direct Spotify track link that REPLACES the link above once
+   *  the record is out. Leave empty to keep the HyperFollow page. */
+  listenUrl?: string;
+  /** og:image / twitter:image before release. 1200x630. */
+  shareImageBefore: string;
+  /** og:image / twitter:image once it's out. 1200x630. */
+  shareImageAfter: string;
+};
+
 export type Release = {
   /**
    * Stable id. Becomes the block's anchor (`#unwriteme`), the key of its baked
@@ -34,8 +64,9 @@ export type Release = {
   title: string;
   status: "released" | "upcoming";
   /**
-   * Release year, or null when nothing is announced — which renders as
-   * "Coming soon". Also the sort key.
+   * Release year. Sorts the stack; the meta line shows it with the runtime
+   * ("2026 · 4:37"). A campaigned record shows its full date instead, from
+   * `campaign.releaseAt`. Null only if a record predates any of that.
    */
   year: number | null;
   /** Runtime, `m:ss`. Shown beside the year. Omit if it isn't known. */
@@ -101,6 +132,11 @@ export type Release = {
    * one line away from the page. Delete the flag to bring a paragraph back.
    */
   hideDescription?: boolean;
+  /**
+   * Set on the record currently being campaigned. Drives the block's status
+   * label, its button and the site's share image — see `Campaign` above.
+   */
+  campaign?: Campaign;
 };
 
 const RELEASES: readonly Release[] = [
@@ -108,21 +144,22 @@ const RELEASES: readonly Release[] = [
     slug: "ikigai",
     title: "IKIGAI",
     status: "upcoming",
-    year: null,
-    // Upcoming and unlinked — the block shows "+ Notify me" instead. Paste the
-    // pre-save / smart link here the moment it exists and it becomes "+ Listen".
-    smartLink: "", // TODO: pre-save link, then the smart link on release day
-    // ▼ Swap for the final cover when it lands.
-    artworkSrc: "/art/ikigai-cover.jpg",
-    artworkAlt:
-      "Cover artwork for IKIGAI: a rainbow gradient sweeping through black voids and pools of near-white light.",
+    year: 2027,
+    campaign: {
+      releaseAt: "2027-01-15T19:30:00+02:00",
+      preSaveUrl: "https://distrokid.com/hyperfollow/hun17/ikigai",
+      listenUrl: "", // TODO (optional): Spotify track link, once it exists
+      shareImageBefore: "/share/pre-release-1200x630.jpg",
+      shareImageAfter: "/share/ikigai-1200x630.jpg",
+    },
+    smartLink: "", // unused while `campaign` is set — the campaign owns the link
+    artworkSrc: "/covers/ikigai.jpg",
+    artworkAlt: "ikigai cover",
     focus: "50% 50%",
-    // The one accent NOT sampled from its cover: magenta is the page's own
-    // identity colour (selection, footer rule), and IKIGAI is the page's record.
-    accent: "#FF3DA5",
+    accent: "#CFC8FF",
     tagline: "the reason you keep going",
     description:
-      "IKIGAI — the quiet overlap between what you love, what you're good at, and what the world needs. Ambient light stretched over a future-bass skeleton, breaking into a melodic dubstep surge. Vocals run through the whole of it, crystallised into glassy shards in the quiet passages and torn into something gnarlier as it builds. A search, set to sound.",
+      "starts as light held still, breaks open into the low end, and carries a voice from glass to grit.",
   },
   {
     slug: "unwriteme",
@@ -134,9 +171,8 @@ const RELEASES: readonly Release[] = [
     spotifyUrl: "https://open.spotify.com/track/3ijZKh1rJXHlh9WYvsCLYJ",
     hideDescription: true, // Sleeve + title + "+ Listen" only; copy stays below.
     artworkSrc: "/covers/unwriteme.jpg",
-    artworkAlt:
-      "Cover for unwriteme: a scan-lined, glitched swirl in mint and pink, the title set small at the bottom left.",
-    accent: "#78B9B5",
+    artworkAlt: "unwriteme cover",
+    accent: "#A49BE8",
     description:
       "A song about rethinking life's obstacles and reimagining the way we see life, carried through emotion rather than narrative — built around a repetitive, intense main vocal loop FX that holds the tension, before a final outro drop breaks away from the rest of the track and releases it.",
   },
@@ -214,14 +250,62 @@ export const releases: readonly Release[] = [...RELEASES].sort((a, b) => rank(b)
 export const hasListenableRelease = releases.some((release) => release.smartLink !== "");
 
 /**
- * The block's meta line: "2026 · 4:37", "2020", or "Coming soon".
+ * The block's meta line: "15.01.2027" for the campaigned record, "2026 · 4:37"
+ * for the back catalogue, a bare year when no runtime is known.
  *
- * A year rather than a full date — that's the granularity a discography needs,
- * and it sidesteps the timezone trap where a bare ISO date renders as the
- * previous day west of Greenwich.
+ * The campaign date is sliced out of the ISO string rather than formatted
+ * through `Date`, so it reads the same in every timezone — `releaseAt` already
+ * carries the offset that makes 19:30 mean 19:30 in Athens.
  */
 export function releaseMeta(release: Release): string {
-  const year = release.year === null ? "Coming soon" : String(release.year);
+  if (release.campaign) {
+    const [year, month, day] = release.campaign.releaseAt.slice(0, 10).split("-");
+    return `${day}.${month}.${year}`;
+  }
+  const year = release.year === null ? "" : String(release.year);
   return release.duration ? `${year} · ${release.duration}` : year;
 }
 
+/** The record currently being campaigned, if any. Drives the share image too. */
+export const campaignRelease: Release | undefined = releases.find((release) => release.campaign);
+
+/** Has the campaigned record come out yet? */
+export function isOut(campaign: Campaign, now: Date = new Date()): boolean {
+  return now.getTime() >= Date.parse(campaign.releaseAt);
+}
+
+/**
+ * Where the button points. After release a Spotify link takes over if one has
+ * been filled in; otherwise the HyperFollow URL stays, since that page turns
+ * into a listening page by itself on release day.
+ */
+export function campaignHref(campaign: Campaign, out: boolean): string {
+  return out && campaign.listenUrl ? campaign.listenUrl : campaign.preSaveUrl;
+}
+
+/**
+ * The 1200x630 og:image for the page right now — the titled street photo until
+ * the record is out, its cover afterwards.
+ */
+export function shareImage(now: Date = new Date()): string {
+  if (!campaignRelease?.campaign) return "/share/pre-release-1200x630.jpg";
+  const { shareImageBefore, shareImageAfter } = campaignRelease.campaign;
+  return isOut(campaignRelease.campaign, now) ? shareImageAfter : shareImageBefore;
+}
+
+/**
+ * "Now", with a development-only override so release day can be rehearsed:
+ *
+ *     RELEASE_CLOCK=2027-01-15T19:31:00+02:00 npm run dev
+ *
+ * Ignored in production builds, so a stray env var can never freeze the site
+ * in the wrong state.
+ */
+export function clockNow(): Date {
+  const override = process.env.RELEASE_CLOCK;
+  if (override && process.env.NODE_ENV !== "production") {
+    const parsed = Date.parse(override);
+    if (!Number.isNaN(parsed)) return new Date(parsed);
+  }
+  return new Date();
+}

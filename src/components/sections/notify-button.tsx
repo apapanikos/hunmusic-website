@@ -29,9 +29,12 @@ export function NotifyButton({
    * recipes contradict each other on background, border and text colour.
    */
   className = actionButtonClass,
+  showPlus = true,
 }: {
   label: string;
   className?: string;
+  /** The "+" motif belongs to primary actions. A quiet text link isn't one. */
+  showPlus?: boolean;
 }) {
   const reduced = useReducedMotion();
 
@@ -59,9 +62,11 @@ export function NotifyButton({
       <a href="#subscribe" onClick={handleClick} className={className}>
         {/* Rotates only inside the chip, which is itself the `group`; the solid
             slab has no group ancestor, so it stays put as it always has. */}
-        <span aria-hidden className="transition-transform duration-300 group-hover:rotate-90">
-          +
-        </span>
+        {showPlus ? (
+          <span aria-hidden className="transition-transform duration-300 group-hover:rotate-90">
+            +
+          </span>
+        ) : null}
         {label}
       </a>
     </Magnetic>
