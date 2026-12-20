@@ -1,7 +1,7 @@
 # hun — artist site
 
 A single-page home for an electronic music artist, with a mailing-list signup backed by
-Kit.
+Resend.
 
 Not a release campaign — there's no record to count down to. The page is a hub: the
 wordmark, where to listen, who it is, and a standing "tell me when there's new music".
@@ -62,7 +62,7 @@ swap it, re-check that bar first; it's the tightest constraint on the page.
 | Framework | Next.js 16 (App Router), React 19, TypeScript strict |
 | Styling | Tailwind CSS v4 + shadcn/ui (Base UI primitives) |
 | Motion | Framer Motion 13 |
-| Mailing list | Kit (ConvertKit) v4 API, called from a Server Action |
+| Mailing list | Resend contacts API, called from a Server Action |
 | Images | `next/image`, local files in `public/art/` |
 | Deploy | Vercel |
 
@@ -174,7 +174,7 @@ rasteriser described in the commit that added them.
 npm install
 ```
 
-Copy the env template and fill in your Kit API key:
+Copy the env template and fill in your Resend API key:
 
 ```bash
 cp .env.example .env.local
@@ -191,50 +191,67 @@ on submit, and the reason is logged server-side.
 
 | Variable | Where it's used | Notes |
 |---|---|---|
-| `KIT_API_KEY` | Server Action | V4 key from Kit → Settings → Developer → API keys. **Server only** — never prefix with `NEXT_PUBLIC_`, never commit |
-| `KIT_FORM_ID` | Server Action | Optional. Attaches new subscribers to a Kit form, which is what fires its welcome email |
+| `RESEND_API_KEY` | Server Action | Key from resend.com → API Keys. **Server only** — never prefix with `NEXT_PUBLIC_`, never commit |
+| `RESEND_SEGMENT_ID` | Server Action | Optional. Drops signups into one Resend segment, which is what a broadcast targets |
 | `NEXT_IMAGE_UNOPTIMIZED` | `next.config.ts` | Local-only macOS workaround, see Troubleshooting. Leave unset on Vercel |
 | `RELEASE_CLOCK` | `src/data/releases.ts` | Dev-only. Moves "now" so release day can be rehearsed — see [Release day](#release-day). Ignored in production |
 
-`src/lib/newsletter/kit.ts` imports `server-only`, so if the provider module is ever pulled
+`src/lib/newsletter/resend.ts` imports `server-only`, so if the provider module is ever pulled
 into a Client Component by mistake, the build fails instead of shipping the key.
 
 ## The mailing list
 
-The provider is [Kit](https://kit.com) (formerly ConvertKit), and the entire integration is
-one file: [`src/lib/newsletter/kit.ts`](src/lib/newsletter/kit.ts), exposing a single
-`subscribeEmail()` returning `subscribed | already | error`.
+The provider is [Resend](https://resend.com), and the whole integration is one
+file — [`src/lib/newsletter/resend.ts`](src/lib/newsletter/resend.ts), exposing a
+single `subscribeEmail()` that returns `subscribed | already | error`.
 
-There's no database. An earlier version wrote addresses to a Postgres table, which stored
-them perfectly and could not send anything — and sending is the whole point of a list, along
-with unsubscribe links, bounce handling and the legal footers that come with them. Kit's
-free tier covers 10k subscribers.
+It replaced Kit, which began answering `401 Authentication Failed` once the
+Creator trial lapsed. Before that it was a Supabase table, which stored
+addresses perfectly and could not email anyone. The lesson is in the shape of the
+code: the Server Action and the form know only those three states, so the
+provider is a swap, not a rewrite.
 
 ### Setup
 
-1. Create the account and a form at [kit.com](https://kit.com).
-2. Settings → Developer → API keys → create a **V4** key.
-3. Put it in `.env.local` as `KIT_API_KEY`, and in Vercel under Settings → Environment
-   Variables for Production and Preview.
-4. Optionally set `KIT_FORM_ID` (from the form's edit URL) so new subscribers get that
-   form's welcome email.
+1. Create a key at resend.com → **API Keys**.
+2. Put it in `.env.local` as `RESEND_API_KEY`, and in Vercel under Settings →
+   Environment Variables for Production and Preview.
+3. Optional: make a **Segment** in Resend and set `RESEND_SEGMENT_ID`, so every
+   signup lands in the group a broadcast targets. (Resend has deprecated
+   Audiences in favour of Segments.)
 
-### How the status codes map
+Adding contacts needs nothing else. **Sending** a broadcast additionally needs a
+verified sending domain — add `hunmusic.com` in Resend → Domains and publish the
+DKIM/SPF records it gives you on Vercel DNS.
 
-`POST /v4/subscribers` is an upsert, and its status code carries the one distinction the UI
-needs: **201** for a new subscriber, **200** when Kit already knew the address. Those become
-the form's "You're in." and "Already on the list." states, so the page tells the truth
-without keeping a local copy of the list to check against.
+### Three things their API does that bite
 
-Attaching to a form is a second call (`POST /v4/forms/{id}/subscribers/{subscriber_id}`). If
-it fails, the failure is logged and swallowed — the person is already subscribed by then, and
-showing them an error would invite a resubmit to fix something that isn't broken.
+- **A User-Agent header is mandatory.** Resend rejects requests without one with
+  a `403`, which looks exactly like a bad key. The adapter sets one.
+- **Create-contact can't tell you if it created anything.** The response is
+  `{object, id}` whether the address was new or already known, and the duplicate
+  behaviour is undocumented. So the adapter does `GET /contacts/{email}` first
+  and lets that decide between "You're in." and "Already on the list." A failed
+  *lookup* is swallowed and the create runs anyway — a doubled confirmation beats
+  turning away a real signup.
+- **The documented status for an invalid key is inconsistent** (400, 401 and 403
+  all appear in their error table), so the log quotes Resend's own response body
+  instead of translating a status into a guess.
 
-### Swapping providers
+Rate limit is 10 requests/second per team; a 429 is logged as such.
 
-Reimplement `subscribeEmail()` and nothing else changes: the Server Action and the form only
-know the three-state result. Buttondown, EmailOctopus and Resend Audiences all fit the same
-shape.
+### Known limitation
+
+Someone who previously unsubscribed and then signs up again is reported as
+`already` and stays unsubscribed. Fixing that means an update call to flip
+`unsubscribed` back to false, which isn't wired because the endpoint shape
+wasn't verified. TODO if it ever comes up.
+
+### Swapping providers again
+
+Reimplement `subscribeEmail()`. Nothing else changes. EmailOctopus (2,500
+contacts, 10k emails/month free) is the obvious next stop if the list outgrows
+Resend's free 1,000 contacts.
 
 ## How the signup works
 
@@ -243,8 +260,8 @@ returns a discriminated union rather than throwing:
 
 | Status | Cause | What the visitor sees |
 |---|---|---|
-| `success` | Kit returned 201 (new subscriber) | Confirmation panel |
-| `duplicate` | Kit returned 200 (address already known) | "Already on the list" — a confirmation, not an error |
+| `success` | Resend created the contact | Confirmation panel |
+| `duplicate` | The address was already in Resend | "Already on the list" — a confirmation, not an error |
 | `invalid` | Failed Zod validation | Inline message under the field |
 | `error` | Anything else (logged server-side) | Generic retry message |
 
@@ -259,15 +276,15 @@ A honeypot field named `company` is hidden off-screen and marked `aria-hidden` w
 who can send the request, so a public form like this will eventually get hammered. For
 production, put `@upstash/ratelimit` in front of the provider call, keyed on IP. Left out
 here because it needs a second service — note that unthrottled submissions also burn
-requests against Kit's own rate limit.
+requests against Resend's 10/second.
 
 ## Deploying to Vercel
 
 1. Push the repo to GitHub.
 2. In Vercel, **Add New → Project** and import it. The Next.js preset is detected
    automatically; no build settings to change.
-3. Under **Settings → Environment Variables**, add `KIT_API_KEY` (and optionally
-   `KIT_FORM_ID`) for Production and Preview.
+3. Under **Settings → Environment Variables**, add `RESEND_API_KEY` (and optionally
+   `RESEND_SEGMENT_ID`) for Production and Preview.
 4. Deploy.
 
 Env vars are only read at request time inside the Server Action, so a missing key
@@ -412,5 +429,5 @@ src/
 └─ lib/
    ├─ site.ts                    # all copy
    ├─ art.ts                     # artwork set, hero piece, portrait
-   └─ newsletter/kit.ts          # the only mailing-list provider code
+   └─ newsletter/resend.ts       # the only mailing-list provider code
 ```

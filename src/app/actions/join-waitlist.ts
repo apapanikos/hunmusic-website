@@ -2,8 +2,7 @@
 
 import { z } from "zod";
 
-import { site } from "@/lib/site";
-import { subscribeEmail } from "@/lib/newsletter/kit";
+import { subscribeEmail } from "@/lib/newsletter/resend";
 
 /**
  * Result of a mailing-list submission.
@@ -46,7 +45,7 @@ export async function joinWaitlist(
 
   // Validate before calling out, so obvious typos never leave the server and a
   // bad address can't burn a request against the provider's rate limit.
-  const result = await subscribeEmail(parsed.data, site.url);
+  const result = await subscribeEmail(parsed.data);
 
   switch (result.status) {
     case "subscribed":
